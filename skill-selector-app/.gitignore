@@ -2,3 +2,4 @@
 # straight into $BIN_DIR, so it leaves nothing behind in the repo.
 /skill-selector-app
 /skill-selector
+/skills
