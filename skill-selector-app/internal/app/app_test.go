@@ -177,6 +177,35 @@ func TestForeignEntryShadows(t *testing.T) {
 	}
 }
 
+// A dangling link in the exposed directory, as a moved workspace leaves
+// behind, must not disable the skill: it shows as unselected and toggling
+// it on replaces the dead link.
+func TestDanglingLinkDoesNotShadow(t *testing.T) {
+	repo := newWorkspace(t)
+	a, err := New(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = a.SelectLibrary(lib(t, a, "alpha"))
+	one := a.Skills()[0]
+	gone := filepath.Join(t.TempDir(), "old-workspace", "skill-libraries", "alpha", "skills", "one")
+	if err := os.Symlink(gone, filepath.Join(repo.ExposedDir(), "one")); err != nil {
+		t.Fatal(err)
+	}
+	if a.IsSelected(one.ID) {
+		t.Fatal("dangling link reported as selected")
+	}
+	if by := a.ShadowedBy(one.ID); by != "" {
+		t.Fatalf("ShadowedBy with a dangling link = %q, want none", by)
+	}
+	if err := a.ToggleSkill(one.ID); err != nil {
+		t.Fatalf("ToggleSkill over dangling link: %v", err)
+	}
+	if !a.IsSelected(one.ID) {
+		t.Fatal("skill not selected after replacing dangling link")
+	}
+}
+
 func TestSkillFile(t *testing.T) {
 	a, err := New(newWorkspace(t))
 	if err != nil {

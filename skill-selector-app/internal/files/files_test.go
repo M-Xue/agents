@@ -73,13 +73,13 @@ func TestLinkRoundTrip(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("IsLinked after Link = %v, %v", ok, err)
 	}
-	// The link is named after the target and stores an absolute path.
+	// The link is named after the target and stores a path relative to dir.
 	dest, err := os.Readlink(filepath.Join(dir, "code-review"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !filepath.IsAbs(dest) {
-		t.Fatalf("link stores relative path %q", dest)
+	if filepath.IsAbs(dest) {
+		t.Fatalf("link stores absolute path %q", dest)
 	}
 	// Linking twice is an error rather than a silent overwrite.
 	if err := Link(dir, target); err == nil {
@@ -170,6 +170,68 @@ func TestIsLinkedDistinguishes(t *testing.T) {
 	}
 	if ok, _ := IsLinked(dir, elsewhere); !ok {
 		t.Fatal("other link was removed")
+	}
+}
+
+// Moving the workspace must not break the links inside it: the exposed
+// directory and the libraries move together, so a relative link still
+// resolves while an absolute one would dangle.
+func TestLinkSurvivesMove(t *testing.T) {
+	parent := t.TempDir()
+	root := mkdir(t, parent, "agents")
+	dir := mkdir(t, root, "skills")
+	target := mkdir(t, mkdir(t, mkdir(t, root, "skill-libraries"), "lib"), "code-review")
+	if err := Link(dir, target); err != nil {
+		t.Fatal(err)
+	}
+
+	moved := filepath.Join(parent, "moved")
+	if err := os.Rename(root, moved); err != nil {
+		t.Fatal(err)
+	}
+	dir = filepath.Join(moved, "skills")
+	target = filepath.Join(moved, "skill-libraries", "lib", "code-review")
+	if ok, err := IsLinked(dir, target); err != nil || !ok {
+		t.Fatalf("IsLinked after move = %v, %v", ok, err)
+	}
+	if got, err := Blocker(dir, target); err != nil || got != "" {
+		t.Fatalf("Blocker after move = %q, %v", got, err)
+	}
+}
+
+// A link whose destination is gone, as left behind when a library is
+// deleted or an old workspace used absolute links, blocks nothing and is
+// replaced by Link.
+func TestDanglingLinkIsReplaced(t *testing.T) {
+	dir := t.TempDir()
+	target := mkdir(t, t.TempDir(), "code-review")
+	gone := filepath.Join(t.TempDir(), "old", "code-review")
+	if err := os.Symlink(gone, filepath.Join(dir, "code-review")); err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := IsLinked(dir, target); err != nil || ok {
+		t.Fatalf("dangling link reported as linked: %v, %v", ok, err)
+	}
+	if got, err := Blocker(dir, target); err != nil || got != "" {
+		t.Fatalf("Blocker with dangling link = %q, %v, want free", got, err)
+	}
+	if err := Link(dir, target); err != nil {
+		t.Fatalf("Link over dangling link: %v", err)
+	}
+	if ok, err := IsLinked(dir, target); err != nil || !ok {
+		t.Fatalf("IsLinked after replacing dangling link = %v, %v", ok, err)
+	}
+	// Unlink stays conservative: it never removes a dangling link that it
+	// was not asked about, since IsLinked is false for it anyway.
+	if err := os.Remove(filepath.Join(dir, "code-review")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(gone, filepath.Join(dir, "code-review")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Unlink(dir, target); err == nil {
+		t.Fatal("Unlink removed a dangling link to somewhere else")
 	}
 }
 

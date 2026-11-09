@@ -185,8 +185,9 @@ func (a *App) IsSelected(id string) bool {
 // directory when it is neither free nor this skill's own link: the name of
 // the library whose same-named skill is exposed, or, for an entry that is not
 // a library skill, its path. It returns "" when the skill can be exposed or
-// already is. Like IsSelected it reads from disk on every call, and a
-// filesystem error is treated as not shadowed.
+// already is; a dangling link holding the name counts as free, since
+// SetSelected replaces it. Like IsSelected it reads from disk on every call,
+// and a filesystem error is treated as not shadowed.
 func (a *App) ShadowedBy(id string) string {
 	by, _, err := a.shadow(id)
 	if err != nil {

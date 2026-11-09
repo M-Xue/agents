@@ -380,14 +380,17 @@ on how a check is performed:
   files and dangling links do not.
 - `IsLinked(dir, target)` reports whether `dir` holds a symlink to the
   folder `target`.
-- `Link(dir, target)` creates that symlink, storing `target`'s absolute path.
-  It creates `dir` first if it is missing, since git does not track the
-  empty exposed directory and a fresh clone lacks it.
+- `Link(dir, target)` creates that symlink, storing `target`'s path
+  relative to `dir` (`../skill-libraries/<lib>/skills/<skill>`), so the
+  links survive the workspace being moved or renamed; an absolute path is
+  stored only when no relative one exists. It creates `dir` first if it is
+  missing, since git does not track the empty exposed directory and a fresh
+  clone lacks it. A dangling symlink holding the name is replaced.
 - `Unlink(dir, target)` removes it.
 - `Blocker(dir, target)` reports what stops `Link` from succeeding: "" when
-  the name is free or already links to `target`, the destination of a
-  symlink to somewhere else, or the path of a real file or directory that
-  holds the name.
+  the name is free, already links to `target`, or holds a dangling symlink;
+  otherwise the destination of a symlink to somewhere else, or the path of a
+  real file or directory that holds the name.
 
 Every symlink function uses the same convention: the link lives in `dir` and
 is named after the last path element of `target`, so linking
@@ -399,8 +402,16 @@ The package is deliberately conservative about deleting. `Unlink` only
 removes an entry that is a symlink pointing at `target`; a real directory of
 the same name, or a link to somewhere else, is left in place and reported as
 an error. Unlinking something that is not there is a no-op. `Link` fails
-rather than overwriting an existing entry. Symlink checks use `os.Lstat` so a
-link to a directory is seen as a link, not as a directory.
+rather than overwriting an existing entry, with one exception: a dangling
+symlink blocks nothing real, so it is removed and replaced. Symlink checks
+use `os.Lstat` so a link to a directory is seen as a link, not as a directory.
+
+Links made before relative paths were stored are absolute, and dangle once
+the workspace moves. They show as unselected, not disabled, and selecting
+the skill again replaces them. The two links outside the workspace,
+`~/.claude/skills` and `~/.claude/CLAUDE.md`, have to be absolute; after
+moving the workspace re-run `install.sh` (or `link_claude_skills.sh`) to
+repoint them.
 
 No business logic lives here.
 
