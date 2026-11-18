@@ -129,9 +129,10 @@ to `~/.claude/skills-old` rather than deleted; link the ones you still want
 back into `skills/`, or re-link them from a library, and delete the old
 directory when you are done. An empty `~/.claude/skills` is simply removed.
 Set `$CLAUDE_DIR` to use a Claude config directory other than `~/.claude`.
-The step is skipped when the link is already in place, and it refuses to run
-if both a real `~/.claude/skills` and a `~/.claude/skills-old` exist, so a
-previous backup is never overwritten. The script can also be run on its own,
+The step is skipped when the link is already in place. A previous backup is
+never overwritten: if `~/.claude/skills-old` already exists, the next free
+name of `skills-old-2`, `skills-old-3`, and so on is used, so a conflict never
+stops the installer. The script can also be run on its own,
 without rebuilding the selector:
 
 ```bash
@@ -143,9 +144,9 @@ so Claude Code and agents that read `AGENTS.md` share one set of global
 instructions. If `AGENTS.md` does not exist yet, an existing `~/.claude/CLAUDE.md`
 is moved there to become it; if neither exists, an empty `AGENTS.md` is
 created. If both exist, `~/.claude/CLAUDE.md` is moved to
-`~/.claude/CLAUDE.md-old` rather than deleted, and the script refuses to run
-if that backup already exists. A `~/.claude/CLAUDE.md` symlink that points
-somewhere else is replaced.
+`~/.claude/CLAUDE.md-old` rather than deleted, falling back to
+`CLAUDE.md-old-2` and so on when that name is taken. A `~/.claude/CLAUDE.md`
+symlink that points somewhere else is replaced.
 
 When started inside a different checkout of this repo, the selector prefers
 that checkout over the compiled-in one, and `skills -root <path>`

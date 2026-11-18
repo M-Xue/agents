@@ -6,3 +6,7 @@
 
 ## Code style
 - Prefer self-explanatory code over comments. Rename, extract or restructure first. Add a comment only for something the code cannot express, such as a workaround or a non-obvious constraint.
+
+## Checks
+- Never run tests unless explicitly asked. 
+- You can run other checks and ci steps, like formatting, generating autogen files/code, and linting.

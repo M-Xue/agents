@@ -12,6 +12,10 @@
 # ~/.claude/skills-old rather than deleted; an empty directory is simply
 # removed.
 #
+# A backup never overwrites an earlier one: when skills-old is taken the next
+# free name of skills-old-2, skills-old-3, ... is used, and likewise for
+# CLAUDE.md-old. So a conflict never stops the script.
+#
 # Likewise Claude Code reads global instructions from ~/.claude/CLAUDE.md,
 # while other agents read AGENTS.md. Linking the former to the workspace's
 # AGENTS.md keeps a single copy. If AGENTS.md does not exist yet, an existing
@@ -35,17 +39,30 @@ workspace_root=$(dirname "$app_dir")
 
 exposed_dir="$workspace_root/skills"
 claude_skills="$CLAUDE_DIR/skills"
-claude_skills_old="$CLAUDE_DIR/skills-old"
 
 agents_md="$workspace_root/AGENTS.md"
 claude_md="$CLAUDE_DIR/CLAUDE.md"
-claude_md_old="$CLAUDE_DIR/CLAUDE.md-old"
 
 # Canonical path of a directory, or empty when it does not resolve to one.
 resolve_dir() {
     (CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P)
 }
 
+unused_backup_path() {
+    candidate="$1-old"
+    suffix=2
+    while [ -L "$candidate" ] || [ -e "$candidate" ]; do
+        candidate="$1-old-$suffix"
+        suffix=$((suffix + 1))
+    done
+    printf '%s\n' "$candidate"
+}
+
+move_to_backup() {
+    backup=$(unused_backup_path "$1")
+    mv "$1" "$backup"
+    printf '%s\n' "moved existing $1 to $backup"
+}
 
 mkdir -p "$exposed_dir" "$CLAUDE_DIR"
 
@@ -57,12 +74,8 @@ else
     if [ -L "$claude_skills" ] || [ -e "$claude_skills" ]; then
         if [ ! -L "$claude_skills" ] && [ -d "$claude_skills" ] && [ -z "$(ls -A "$claude_skills")" ]; then
             rmdir "$claude_skills"
-        elif [ -L "$claude_skills_old" ] || [ -e "$claude_skills_old" ]; then
-            printf '%s\n' "error: $claude_skills is in the way and $claude_skills_old already exists; move one of them aside and re-run" >&2
-            exit 1
         else
-            mv "$claude_skills" "$claude_skills_old"
-            printf '%s\n' "moved existing $claude_skills to $claude_skills_old"
+            move_to_backup "$claude_skills"
         fi
     fi
 
@@ -84,19 +97,12 @@ if [ -L "$claude_md" ] || [ -e "$claude_md" ]; then
         # A link to somewhere else; drop it, nothing of value is lost.
         rm "$claude_md"
         printf '%s\n' "removed stale symlink $claude_md"
-    elif [ ! -f "$claude_md" ]; then
-        printf '%s\n' "error: $claude_md exists but is not a regular file; move it aside and re-run" >&2
-        exit 1
-    elif [ ! -e "$agents_md" ]; then
+    elif [ -f "$claude_md" ] && [ ! -e "$agents_md" ]; then
         # No AGENTS.md yet: adopt the existing CLAUDE.md as it.
         mv "$claude_md" "$agents_md"
         printf '%s\n' "moved existing $claude_md to $agents_md"
-    elif [ -L "$claude_md_old" ] || [ -e "$claude_md_old" ]; then
-        printf '%s\n' "error: $claude_md is in the way and $claude_md_old already exists; move one of them aside and re-run" >&2
-        exit 1
     else
-        mv "$claude_md" "$claude_md_old"
-        printf '%s\n' "moved existing $claude_md to $claude_md_old"
+        move_to_backup "$claude_md"
     fi
 fi
 
