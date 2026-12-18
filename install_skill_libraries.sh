@@ -23,3 +23,4 @@ clone https://github.com/obra/superpowers.git skill-libraries/superpowers
 clone https://github.com/t3dotgg/tstack.git skill-libraries/tstack
 clone https://github.com/M-Xue/skills.git skill-libraries/max-skills
 clone https://github.com/canvanauts/maxx-canva-skills.git skill-libraries/max-canva-skills
+clone https://github.com/emilkowalski/skills
